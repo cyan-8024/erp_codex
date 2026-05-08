@@ -162,12 +162,13 @@ async function getConnection() {
 
 async function ensureDatabase() {
   if (!pool) {
+    const databaseConfig = getDatabaseConfig();
     pool = mysql.createPool({
-      host: firstEnv("MYSQL_HOST", "MYSQL_ADDRESS", "MYSQL_SERVER", "DB_HOST"),
-      port: Number(firstEnv("MYSQL_PORT", "DB_PORT") || 3306),
-      user: firstEnv("MYSQL_USERNAME", "MYSQL_USER", "DB_USER") || "root",
-      password: firstEnv("MYSQL_PASSWORD", "MYSQL_PASS", "DB_PASSWORD"),
-      database: firstEnv("MYSQL_DATABASE", "MYSQL_DB", "DB_DATABASE"),
+      host: databaseConfig.host,
+      port: databaseConfig.port,
+      user: databaseConfig.user,
+      password: databaseConfig.password,
+      database: databaseConfig.database,
       waitForConnections: true,
       connectionLimit: 10,
       charset: "utf8mb4",
@@ -234,6 +235,35 @@ function firstEnv(...names) {
     if (process.env[name]) return process.env[name];
   }
   return "";
+}
+
+function getDatabaseConfig() {
+  const rawHost = firstEnv("MYSQL_HOST", "MYSQL_ADDRESS", "MYSQL_SERVER", "DB_HOST");
+  const parsed = parseHostPort(rawHost);
+  return {
+    host: parsed.host,
+    port: Number(firstEnv("MYSQL_PORT", "DB_PORT") || parsed.port || 3306),
+    user: firstEnv("MYSQL_USERNAME", "MYSQL_USER", "DB_USER") || "root",
+    password: firstEnv("MYSQL_PASSWORD", "MYSQL_PASS", "DB_PASSWORD"),
+    database: firstEnv("MYSQL_DATABASE", "MYSQL_DB", "DB_DATABASE") || "inventory",
+  };
+}
+
+function parseHostPort(value) {
+  const hostValue = String(value || "").trim();
+  if (!hostValue) {
+    return { host: "127.0.0.1", port: 3306 };
+  }
+
+  const match = hostValue.match(/^(.+):(\d+)$/);
+  if (!match) {
+    return { host: hostValue, port: 3306 };
+  }
+
+  return {
+    host: match[1],
+    port: Number(match[2]),
+  };
 }
 
 class UserError extends Error {}
