@@ -163,6 +163,7 @@ async function getConnection() {
 async function ensureDatabase() {
   if (!pool) {
     const databaseConfig = getDatabaseConfig();
+    await createDatabaseIfMissing(databaseConfig);
     pool = mysql.createPool({
       host: databaseConfig.host,
       port: databaseConfig.port,
@@ -207,6 +208,30 @@ async function ensureDatabase() {
       INDEX idx_history_product_id (product_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);
+}
+
+async function createDatabaseIfMissing(databaseConfig) {
+  const database = databaseConfig.database;
+  if (!/^[A-Za-z0-9_$]+$/.test(database)) {
+    throw new Error("数据库名只能包含字母、数字、下划线和 $");
+  }
+
+  const connection = await mysql.createConnection({
+    host: databaseConfig.host,
+    port: databaseConfig.port,
+    user: databaseConfig.user,
+    password: databaseConfig.password,
+    charset: "utf8mb4",
+    timezone: "+08:00",
+  });
+
+  try {
+    await connection.query(
+      `CREATE DATABASE IF NOT EXISTS \`${database}\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+    );
+  } finally {
+    await connection.end();
+  }
 }
 
 function normalizeStockPayload(body) {
